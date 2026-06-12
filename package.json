@@ -1,0 +1,108 @@
+{
+  "name": "i18n-helper",
+  "displayName": "i18n-helper",
+  "description": "Helps add translations",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.120.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished",
+    "onCommand:i18n-helper.addMissingTranslations",
+    "onCommand:i18n-helper.scanWorkspace"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "configuration": {
+      "title": "i18n Helper",
+      "properties": {
+        "i18n-helper.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable diagnostics and prompts for missing translations."
+        },
+        "i18n-helper.promptOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show a prompt after saving a file when missing translations are detected."
+        },
+        "i18n-helper.sourceLabel": {
+          "type": "string",
+          "default": "English text",
+          "description": "Label shown for the source text used inside t('...')."
+        },
+        "i18n-helper.targetLabel": {
+          "type": "string",
+          "default": "Translated text",
+          "description": "Label shown when prompting for the translated value to store in the file."
+        },
+        "i18n-helper.defaultNamespace": {
+          "type": "string",
+          "default": "common",
+          "description": "Fallback namespace when a hook does not specify one."
+        },
+        "i18n-helper.hookNames": {
+          "type": "array",
+          "default": [
+            "useTranslation",
+            "useTranslate"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Hook names that return a translation function."
+        },
+        "i18n-helper.translationFiles": {
+          "type": "object",
+          "default": {
+            "common": "src/i18n/common.ts"
+          },
+          "markdownDescription": "Map each `useTranslation('namespace')` value to its TypeScript translation file. Example: `{ \"distributionLists\": \"src/i18n/distributionLists.ts\" }`."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "i18n-helper.addMissingTranslations",
+        "title": "I18n Helper: Add Missing Translations"
+      },
+      {
+        "command": "i18n-helper.scanWorkspace",
+        "title": "I18n Helper: Scan Workspace for Missing Translations"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run build",
+    "compile": "npm run check-types && npm run lint && node esbuild.js",
+    "build": "npm run check-types && npm run lint && node esbuild.js --production",
+    "watch": "npm-run-all -p watch:*",
+    "watch:esbuild": "node esbuild.js --watch",
+    "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
+    "package": "npm run check-types && npm run lint && node esbuild.js --production && vsce package",
+    "compile-tests": "tsc -p . --outDir out",
+    "watch-tests": "tsc -p . -w --outDir out",
+    "pretest": "npm run compile-tests && npm run compile && npm run lint",
+    "check-types": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vscode-test"
+  },
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^22.19.21",
+    "@types/vscode": "^1.120.0",
+    "@vscode/test-cli": "^0.0.11",
+    "@vscode/test-electron": "^2.5.2",
+    "@vscode/vsce": "^3.9.2",
+    "esbuild": "^0.27.3",
+    "eslint": "^9.39.3",
+    "npm-run-all": "^4.1.5",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.56.1",
+    "vcse": "^1.0.1"
+  }
+}
