@@ -9,8 +9,15 @@ import {
 } from './i18n';
 
 const ADD_TRANSLATION_COMMAND = 'i18n-helper.addTranslation';
+const ADD_TRANSLATION_AT_CURSOR_COMMAND = 'i18n-helper.addTranslationAtCursor';
 const ADD_ALL_TRANSLATIONS_COMMAND = 'i18n-helper.addMissingTranslations';
 const SCAN_WORKSPACE_COMMAND = 'i18n-helper.scanWorkspace';
+const SUPPORTED_LANGUAGES: vscode.DocumentSelector = [
+	{ language: 'typescript' },
+	{ language: 'typescriptreact' },
+	{ language: 'javascript' },
+	{ language: 'javascriptreact' },
+];
 
 class MissingTranslationCodeActionProvider implements vscode.CodeActionProvider {
 	public static readonly providedCodeActionKinds = [vscode.CodeActionKind.QuickFix];
@@ -51,6 +58,26 @@ class MissingTranslationCodeActionProvider implements vscode.CodeActionProvider 
 		}
 
 		return actions;
+	}
+}
+
+class MissingTranslationHoverProvider implements vscode.HoverProvider {
+	constructor(private readonly diagnostics: vscode.DiagnosticCollection) {}
+
+	provideHover(document: vscode.TextDocument, position: vscode.Position): vscode.Hover | undefined {
+		const missing = getMissingTranslationAtPosition(this.diagnostics.get(document.uri) ?? [], position);
+		if (!missing || !missing.translationFile) {
+			return undefined;
+		}
+
+		const args = encodeURIComponent(JSON.stringify([document.uri.toString(), { line: position.line, character: position.character }]));
+		const hover = new vscode.MarkdownString([
+			`Missing translation for \`${missing.namespace}.${missing.key}\`.`,
+			`[Add translation](command:${ADD_TRANSLATION_AT_CURSOR_COMMAND}?${args})`,
+		].join('\n\n'));
+		hover.isTrusted = true;
+
+		return new vscode.Hover(hover, missing.range);
 	}
 }
 
@@ -117,6 +144,32 @@ export function activate(context: vscode.ExtensionContext) {
 				await refreshDocument(document);
 			}
 		}),
+		vscode.commands.registerCommand(
+			ADD_TRANSLATION_AT_CURSOR_COMMAND,
+			async (uriOrString?: vscode.Uri | string, positionLike?: vscode.Position | { line: number; character: number }) => {
+				const editor = vscode.window.activeTextEditor;
+				const uri = normalizeUri(uriOrString) ?? editor?.document.uri;
+				const position = normalizePosition(positionLike) ?? editor?.selection.active;
+
+				if (!uri || !position) {
+					return;
+				}
+
+				const document = await vscode.workspace.openTextDocument(uri);
+				await refreshDocument(document);
+				const missing = getMissingTranslationAtPosition(diagnostics.get(document.uri) ?? [], position);
+
+				if (!missing || !missing.translationFile) {
+					void vscode.window.showInformationMessage('No missing translation found at the current cursor position.');
+					return;
+				}
+
+				const applied = await ensureTranslation(document, missing);
+				if (applied) {
+					await refreshDocument(document);
+				}
+			},
+		),
 		vscode.commands.registerCommand(ADD_ALL_TRANSLATIONS_COMMAND, async (uri?: vscode.Uri, missing?: MissingTranslation[]) => {
 			if (!uri || !missing) {
 				return;
@@ -158,10 +211,11 @@ export function activate(context: vscode.ExtensionContext) {
 		}),
 		vscode.workspace.onDidCloseTextDocument(document => diagnostics.delete(document.uri)),
 		vscode.languages.registerCodeActionsProvider(
-			[{ language: 'typescript' }, { language: 'typescriptreact' }, { language: 'javascript' }, { language: 'javascriptreact' }],
+			SUPPORTED_LANGUAGES,
 			new MissingTranslationCodeActionProvider(),
 			{ providedCodeActionKinds: MissingTranslationCodeActionProvider.providedCodeActionKinds },
 		),
+		vscode.languages.registerHoverProvider(SUPPORTED_LANGUAGES, new MissingTranslationHoverProvider(diagnostics)),
 	);
 
 	for (const document of vscode.workspace.textDocuments) {
@@ -243,6 +297,45 @@ function uniqueMissing(missing: MissingTranslation[]): MissingTranslation[] {
 	}
 
 	return result;
+}
+
+export function getMissingTranslationAtPosition(
+	diagnostics: readonly vscode.Diagnostic[],
+	position: vscode.Position,
+): MissingTranslation | undefined {
+	const missingItems = diagnostics
+		.filter(diagnostic => diagnostic.source === DIAGNOSTIC_SOURCE && diagnostic.range.contains(position))
+		.map(diagnostic => diagnosticToMissingTranslation(diagnostic))
+		.filter((value): value is MissingTranslation => value !== undefined && value.translationFile !== undefined)
+		.sort((left, right) => comparePositions(left.range.start, right.range.start) || comparePositions(left.range.end, right.range.end));
+
+	return missingItems[0];
+}
+
+function normalizeUri(value?: vscode.Uri | string): vscode.Uri | undefined {
+	if (!value) {
+		return undefined;
+	}
+
+	return typeof value === 'string' ? vscode.Uri.parse(value) : value;
+}
+
+function normalizePosition(
+	value?: vscode.Position | { line: number; character: number },
+): vscode.Position | undefined {
+	if (!value) {
+		return undefined;
+	}
+
+	return value instanceof vscode.Position ? value : new vscode.Position(value.line, value.character);
+}
+
+function comparePositions(left: vscode.Position, right: vscode.Position): number {
+	if (left.line !== right.line) {
+		return left.line - right.line;
+	}
+
+	return left.character - right.character;
 }
 
 function isSupportedDocument(document: vscode.TextDocument): boolean {

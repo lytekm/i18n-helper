@@ -2,7 +2,7 @@
   "name": "i18n-helper",
   "displayName": "i18n-helper",
   "description": "Helps add translations",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "engines": {
     "vscode": "^1.120.0"
   },
@@ -11,6 +11,7 @@
   ],
   "activationEvents": [
     "onStartupFinished",
+    "onCommand:i18n-helper.addTranslationAtCursor",
     "onCommand:i18n-helper.addMissingTranslations",
     "onCommand:i18n-helper.scanWorkspace"
   ],
@@ -66,12 +67,24 @@
     },
     "commands": [
       {
+        "command": "i18n-helper.addTranslationAtCursor",
+        "title": "I18n Helper: Add Translation at Cursor"
+      },
+      {
         "command": "i18n-helper.addMissingTranslations",
         "title": "I18n Helper: Add Missing Translations"
       },
       {
         "command": "i18n-helper.scanWorkspace",
         "title": "I18n Helper: Scan Workspace for Missing Translations"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "i18n-helper.addTranslationAtCursor",
+        "key": "ctrl+alt+t",
+        "mac": "cmd+alt+t",
+        "when": "editorTextFocus"
       }
     ]
   },
